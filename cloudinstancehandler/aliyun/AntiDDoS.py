@@ -64,6 +64,9 @@ class AntiDDoS(AliyunInstance):
             else:
                 return None
         except Exception as e:
+            # 参数级错误立即上抛，避免被吞成 None/空结果（与 CBWP/NGW 2.0.1 策略一致）
+            if "MissingParameter" in str(e) or "InvalidParameter" in str(e):
+                raise
             print(f"[Error] Failed to query IP location for {ip_address}: {e}")
             return None
 
@@ -78,7 +81,7 @@ class AntiDDoS(AliyunInstance):
         批量查询 IP 地理位置信息（异步并发）
 
         Args:
-            ips: IP 地址列表
+            ip_addresses: IP 地址列表
             region_id: 地域 ID，默认为 cn-hangzhou
             page_size: 并发批处理大小，默认 10
             auto_accumulate: 是否自动累积到 instance_info 中
@@ -119,6 +122,9 @@ class AntiDDoS(AliyunInstance):
             if isinstance(res, dict):
                 valid_results.append(res)
             elif isinstance(res, Exception):
+                # 参数级错误不静默过滤，上抛调用方（与单查路径策略一致）
+                if "MissingParameter" in str(res) or "InvalidParameter" in str(res):
+                    raise res
                 print(f"[Error] Unexpected task error: {res}")
 
         if auto_accumulate and valid_results:

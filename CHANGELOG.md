@@ -1,4 +1,15 @@
 # 变更日志
+## [2.0.2] - 2026-11-29
+
+### Fixed
+
+- AntiDDoS：`fetch_eip_location_batch_async` docstring 参数名笔误（`ips` → 实际参数 `ip_addresses`，易误导调用方传错参）
+- AntiDDoS：吞异常策略与 2.0.1 对齐——单查与批量路径中参数级错误（`MissingParameter`/`InvalidParameter`）立即上抛，不再静默返回 None/空结果（权限、网络类错误仍保持容错）
+
+### Notes
+
+- 排查记录：下游反馈 `fetch_eip_location_batch_async` 对账号内真实 IP"拿不到数据"，经真实 API 验证 CID 侧解析与返回均正常（`DescribeIpLocationService` 正确返回实例信息）。此类"静默空结果"最常见原因为**调用方所用凭证缺少 `DescribeIpLocationService` 授权**（异常被容错逻辑吞掉后表现为空），请调用方检查所用 RAM 子用户权限及运行环境中的 CID 版本（≥2.0.2 时参数错误会显式抛出）
+
 ## [2.0.1] - 2026-11-29
 
 ### Fixed
