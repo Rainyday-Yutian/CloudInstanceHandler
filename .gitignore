@@ -29,6 +29,7 @@ env/
 # Environment / credential files
 .env
 .env.*
+!.env.example
 *.pem
 *.key
 credentials*
@@ -42,10 +43,7 @@ credentials*
 # Custom
 archive/
 *.log
-FuncTest*.py
-test/
-test.*
-todo.md
+TODO.md
 data/*
 temp/*
 script/*
