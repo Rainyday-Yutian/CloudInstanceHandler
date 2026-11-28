@@ -38,7 +38,7 @@ class CLB(VolcInstance):
     async def fetch_instance_info(
         self,
         region_id: str,
-        instance_id_list: Optional[List[str]] = None,
+        instance_ids: Optional[List[str]] = None,
         instance_name: Optional[str] = None,
         eip_address: Optional[str] = None,
         page_size: int = 100,
@@ -49,7 +49,7 @@ class CLB(VolcInstance):
 
         Args:
             region_id: 地域ID
-            instance_id_list: 负载均衡实例ID列表（精确查询）
+            instance_ids: 负载均衡实例ID列表（精确查询）
             instance_name: 实例名称过滤
             eip_address: 绑定的 EIP 地址过滤
             page_size: 每页返回数量（最大100）
@@ -62,8 +62,8 @@ class CLB(VolcInstance):
         loop = asyncio.get_running_loop()
 
         # DescribeLoadBalancers 的 LoadBalancerIds 单次请求有数量上限，超出自动分批
-        if instance_id_list:
-            id_batches = [instance_id_list[i:i + 100] for i in range(0, len(instance_id_list), 100)]
+        if instance_ids:
+            id_batches = [instance_ids[i:i + 100] for i in range(0, len(instance_ids), 100)]
         else:
             id_batches = [None]
 

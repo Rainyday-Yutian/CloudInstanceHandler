@@ -27,13 +27,13 @@ class ELB(HwyunInstance):
     def __init__(self, access_key, secret_key) -> None:
         super().__init__(access_key, secret_key)
         self.namespace = "SYS.ELB"
-        self.DimensionsName = "lbaas_instance_id"
+        self.dimension_name = "lbaas_instance_id"
         self.csp_name = "Huawei"
 
     def fetch_instance_info(
         self,
         region_id: str,
-        instance_id_list: Optional[List[str]] = None,
+        instance_ids: Optional[List[str]] = None,
         page_size: int = 100,
         auto_accumulate: bool = True
     ) -> List[Dict[str, Any]]:
@@ -44,7 +44,7 @@ class ELB(HwyunInstance):
 
         Args:
             region_id: 地域ID
-            instance_id_list: 负载均衡器ID列表（精确匹配）
+            instance_ids: 负载均衡器ID列表（精确匹配）
             page_size: 每页数量（最大100）
             auto_accumulate: 是否自动累加到 self.instance_info
 
@@ -65,10 +65,10 @@ class ELB(HwyunInstance):
             request = ListLoadBalancersRequest()
             request.limit = page_size
 
-            if instance_id_list:
+            if instance_ids:
                 # 批量查询（华为云限制：最多100个）
-                for idx in range(0, len(instance_id_list), page_size):
-                    batch_ids = instance_id_list[idx:idx + page_size]
+                for idx in range(0, len(instance_ids), page_size):
+                    batch_ids = instance_ids[idx:idx + page_size]
                     request.id = batch_ids
                     response_json = client.list_load_balancers(request).to_json_object()
                     loadbalancers = response_json.get('loadbalancers', [])

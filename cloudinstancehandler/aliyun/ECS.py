@@ -19,7 +19,7 @@ class ECS(AliyunInstance):
     def __init__(self, access_key: str, secret_key: str) -> None:
         super().__init__(access_key, secret_key)
         self.namespace = "acs_ecs_dashboard"
-        self.ProductCategory = "ecs"
+        self.product_category = "ecs"
         self.ENIsFromAllECS = None
         self.Regions = None
 
@@ -57,7 +57,7 @@ class ECS(AliyunInstance):
     async def fetch_instance_info(
         self,
         region_id: str,
-        instance_list: Optional[List[str]] = None,
+        instance_ids: Optional[List[str]] = None,
         instance_name: Optional[str] = None,
         page_size: int = 100,
         auto_accumulate: bool = True
@@ -67,7 +67,7 @@ class ECS(AliyunInstance):
 
         Args:
             region_id: 地域 ID
-            instance_list: 实例 ID 列表，用于查询特定实例
+            instance_ids: 实例 ID 列表，用于查询特定实例
             instance_name: 实例名称（支持模糊匹配）
             page_size: 每页返回的数量（最大 100）
             auto_accumulate: 是否自动累积到 self.instance_info
@@ -77,9 +77,9 @@ class ECS(AliyunInstance):
         """
         raw_records = []
 
-        if instance_list:
+        if instance_ids:
             # 批量查询指定实例
-            raw_records = await self._fetch_instances_by_ids_async(region_id, instance_list, page_size)
+            raw_records = await self._fetch_instances_by_ids_async(region_id, instance_ids, page_size)
         elif instance_name:
             # 按实例名称模糊匹配
             raw_records = await self._fetch_instances_by_name_async(region_id, instance_name, page_size)
@@ -273,7 +273,7 @@ class ENI(AliyunInstance):
     async def fetch_instance_info(
         self,
         region_id: str,
-        instance_list: Optional[List[str]] = None,
+        instance_ids: Optional[List[str]] = None,
         page_size: int = 500,
         auto_accumulate: bool = True
     ) -> List[Dict[str, Any]]:
@@ -286,8 +286,8 @@ class ENI(AliyunInstance):
             max_results=page_size
         )
 
-        if instance_list:
-            req.network_interface_id = instance_list
+        if instance_ids:
+            req.network_interface_id = instance_ids
 
         records = []
         while True:
@@ -461,7 +461,7 @@ class Disks(AliyunInstance):
     def __init__(self, access_key: str, secret_key: str) -> None:
         super().__init__(access_key, secret_key)
         self.namespace = "acs_ecs_dashboard"
-        self.ProductCategory = "ecs"
+        self.product_category = "ecs"
 
     def _create_ecs_client(self, region_id: str) -> EcsClient:
         config = open_api_models.Config(
@@ -762,7 +762,7 @@ class Snapshot(AliyunInstance):
     def __init__(self, access_key: str, secret_key: str) -> None:
         super().__init__(access_key, secret_key)
         self.namespace = "acs_ecs_dashboard"
-        self.ProductCategory = "ecs"
+        self.product_category = "ecs"
 
     def _create_ecs_client(self, region_id: str) -> EcsClient:
         config = open_api_models.Config(

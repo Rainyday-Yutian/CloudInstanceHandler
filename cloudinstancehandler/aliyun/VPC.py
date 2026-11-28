@@ -25,7 +25,7 @@ class VPC(AliyunInstance):
     def __init__(self, access_key, secret_key) -> None:
         super().__init__(access_key, secret_key)
         self.namespace = "acs_vpc"
-        self.ProductCategory = "vpcs"
+        self.product_category = "vpcs"
         
     def fetch_regions(self) -> List[str]:
         pass
@@ -35,7 +35,7 @@ class CBWP(AliyunInstance):
     def __init__(self, access_key, secret_key) -> None:
         super().__init__(access_key, secret_key)
         self.namespace = "acs_bandwidth_package"
-        self.ProductCategory = "sharebandwidthpackages"
+        self.product_category = "sharebandwidthpackages"
         # self.EIPsFromAllCBWP = None
 
     def _create_vpc_client(self, region_id: str) -> VpcClient:
@@ -49,14 +49,14 @@ class CBWP(AliyunInstance):
     async def fetch_instance_info(
         self,
         region_id: str,
-        instance_list: List[str] = None,
+        instance_ids: List[str] = None,
         # instance_name: str = None,
         page_size: int = 50,
         auto_accumulate: bool = True
     ) -> List[Dict[str, Any]]:
         raw_records = []
-        if instance_list:
-            raw_records = await self._fetch_single_cbwp_async(region_id, instance_list)
+        if instance_ids:
+            raw_records = await self._fetch_single_cbwp_async(region_id, instance_ids)
         # elif instance_name:
         #     raw_records = self.filter_by_name(raw_records, instance_name)
         else:
@@ -65,7 +65,7 @@ class CBWP(AliyunInstance):
             self._accumulate_instance_info(raw_records)
         return raw_records
 
-    async def _fetch_single_cbwp_async(self, region_id: str, instance_id_list: List[str]) -> List[Dict[str, Any]]:
+    async def _fetch_single_cbwp_async(self, region_id: str, instance_ids: List[str]) -> List[Dict[str, Any]]:
         client = self._create_vpc_client(region_id)
 
         # 定义局部原子协程：负责单个 ID 的请求与异常隔离
@@ -87,7 +87,7 @@ class CBWP(AliyunInstance):
 
         # 并发执行，semaphore限流
         semaphore = asyncio.Semaphore(5)
-        tasks = [_fetch_one(bandwidth_package_id, semaphore) for bandwidth_package_id in instance_id_list]
+        tasks = [_fetch_one(bandwidth_package_id, semaphore) for bandwidth_package_id in instance_ids]
         results = await asyncio.gather(*tasks, return_exceptions=True)
 
         records = []
@@ -146,8 +146,8 @@ class EIP(AliyunInstance):
     def __init__(self, access_key, secret_key) -> None:
         super().__init__(access_key, secret_key)
         self.namespace = "acs_vpc_eip"
-        self.ProductCategory = "eip"
-        self.DimensionsName = "instanceId"  # EIP 的维度名称
+        self.product_category = "eip"
+        self.dimension_name = "instanceId"  # EIP 的维度名称
 
     def _create_vpc_client(self, region_id: str) -> VpcClient:
         config = open_api_models.Config(
@@ -161,7 +161,7 @@ class EIP(AliyunInstance):
         self,
         region_id: str,
         page_size: int = 100,
-        instance_id_list: Optional[List[str]] = None,
+        instance_ids: Optional[List[str]] = None,
         ip_address_list: Optional[List[str]] = None,
         # associate_instance_id: Optional[List[str]] = None,
         status: Optional[str] = None,
@@ -177,9 +177,9 @@ class EIP(AliyunInstance):
         raw_records: List[Dict[str, Any]] = []
 
         try:
-            if instance_id_list or ip_address_list:
+            if instance_ids or ip_address_list:
                 raw_records = await self._fetch_eip_specific_async(
-                    region_id, page_size, instance_id_list, ip_address_list
+                    region_id, page_size, instance_ids, ip_address_list
                 )
             # elif associate_instance_id:
             #     # 按 AssociatedInstanceId 查询
@@ -377,7 +377,7 @@ class EIP(AliyunInstance):
                 eni_handler = ENIhandler(self.access_key, self.secret_key)
                 await eni_handler.fetch_instance_info(
                     region_id=region_id,
-                    instance_list=eni_ids,
+                    instance_ids=eni_ids,
                     auto_accumulate=True
                 )
                 if not eni_handler.instance_info.empty:
@@ -432,7 +432,7 @@ class EIP(AliyunInstance):
                 ecs_handler = ECShandler(self.access_key, self.secret_key)
                 ecs_result = await ecs_handler.fetch_instance_info(
                     region_id=region_id,
-                    instance_list=ecs_targets,
+                    instance_ids=ecs_targets,
                     auto_accumulate=False
                 )
                 if ecs_result:
@@ -448,7 +448,7 @@ class EIP(AliyunInstance):
                 slb_handler = SLBhandler(self.access_key, self.secret_key)
                 slb_result = await slb_handler.fetch_instance_info(
                     region_id=region_id,
-                    instance_list=slb_targets,
+                    instance_ids=slb_targets,
                     auto_accumulate=False
                 )
                 if slb_result:
@@ -464,7 +464,7 @@ class EIP(AliyunInstance):
                 ngw_handler = NGWhandler(self.access_key, self.secret_key)
                 nat_result = await ngw_handler.fetch_instance_info(
                     region_id=region_id,
-                    instance_list=nat_targets,
+                    instance_ids=nat_targets,
                     auto_accumulate=False
                 )
                 if nat_result:
@@ -503,17 +503,20 @@ class EIP(AliyunInstance):
 
     async def get_eip_bandwidth_rank(
         self,
-        time_dict: Dict[str, Any],
+        time_range: Dict[str, Any],
         direction: str = "out",
-        statistics_approach: str = 'max',
+        statistics_approach: Optional[List[str]] = None,
         display_size: int = 99999
     ) -> pd.DataFrame:
         """
         获取 EIP 带宽排名数据
 
         Args:
-            time_dict: 时间范围字典（start_time, end_time, start_datetime, end_datetime）
+            time_range: 时间范围字典（使用 get_time_range 生成）
             direction: 流量方向（"out"=出带宽，"in"=入带宽）
+            statistics_approach: 统计方法列表（默认 ['max']，分析型方法必做统计）。
+                传入多个时全部统计，排名与派生列取首个方法 statistics_approach[0]
+                （后期可适配全统计列，非当前方向）
             display_size: 返回排名数量
 
         Returns:
@@ -523,6 +526,9 @@ class EIP(AliyunInstance):
             print("[Warning] instance_info is empty. Please fetch instance info first.")
             return pd.DataFrame()
 
+        statistics_approach = statistics_approach or ['max']
+        sort_stat = statistics_approach[0]
+
         if direction == "out":
             metric_name = "net_tx.rate"
         elif direction == "in":
@@ -531,46 +537,46 @@ class EIP(AliyunInstance):
             raise ValueError("direction must be 'out' or 'in'")
 
         # 准备昨日时间
-        previous_day_time_dict = get_time_range(
-            start_datetime=time_dict['end_datetime']-datetime.timedelta(days=1,minutes=5),
-            end_datetime=time_dict['end_datetime']-datetime.timedelta(days=1)
+        previous_day_time_range = get_time_range(
+            start_datetime=time_range['end_datetime']-datetime.timedelta(days=1,minutes=5),
+            end_datetime=time_range['end_datetime']-datetime.timedelta(days=1)
         )
         previous_metric_name = f'previous_day_{metric_name}'
 
         # 获取当前时间的指标数据
-        df_current = self.get_metric_list(
-            instance_list=self.instance_info['AllocationId'].tolist(),
+        df_current = self.fetch_metric_data(
+            instance_ids=self.instance_info['AllocationId'].tolist(),
             metric_name=metric_name,
-            TimeDict=time_dict,
+            time_range=time_range,
             period='60',
             field_name='Maximum',
-            statistics_approach=[statistics_approach],
+            statistics_approach=statistics_approach,
             group_by='instanceId',
             rename_field_name=metric_name
         )
 
         # 获取昨日同比的指标数据
-        df_previous = self.get_metric_list(
-            instance_list=self.instance_info['AllocationId'].tolist(),
+        df_previous = self.fetch_metric_data(
+            instance_ids=self.instance_info['AllocationId'].tolist(),
             metric_name=metric_name,
-            TimeDict=previous_day_time_dict,
+            time_range=previous_day_time_range,
             period='60',
             field_name='Maximum',
-            statistics_approach=[statistics_approach],
+            statistics_approach=statistics_approach,
             group_by='instanceId',
             rename_field_name=previous_metric_name
         )
 
         # 合并指标数据
-        df_metrics_merged = pd.merge(df_current, df_previous, on=self.DimensionsName, how='left')
-        df_metrics_merged.rename(columns={self.DimensionsName: 'AllocationId'}, inplace=True)
+        df_metrics_merged = pd.merge(df_current, df_previous, on=self.dimension_name, how='left')
+        df_metrics_merged.rename(columns={self.dimension_name: 'AllocationId'}, inplace=True)
 
-        # 计算指标
+        # 计算指标（排名/派生列取首个统计方法）
         self.instance_data = pd.merge(self.instance_info, df_metrics_merged, on=['AllocationId'], how='left')
-        self.instance_data['query_bandwidth'] = (self.instance_data[f'{metric_name}_{statistics_approach}'] / (1000**2)).round(2)
-        self.instance_data['previous_day_bandwidth'] = (self.instance_data[f'{previous_metric_name}_{statistics_approach}'] / (1000**2)).round(2)
+        self.instance_data['query_bandwidth'] = (self.instance_data[f'{metric_name}_{sort_stat}'] / (1000**2)).round(2)
+        self.instance_data['previous_day_bandwidth'] = (self.instance_data[f'{previous_metric_name}_{sort_stat}'] / (1000**2)).round(2)
         self.instance_data['bandwidth_delta'] = (self.instance_data['query_bandwidth'] - self.instance_data['previous_day_bandwidth']).round(2)
-        self.instance_data.sort_values(by=[f'{metric_name}_{statistics_approach}'], ascending=False, inplace=True)
+        self.instance_data.sort_values(by=[f'{metric_name}_{sort_stat}'], ascending=False, inplace=True)
         self.instance_data.reset_index(drop=True, inplace=True)
 
         # 查询绑定实例信息
@@ -690,8 +696,8 @@ class IPv6(AliyunInstance):
     def __init__(self, access_key, secret_key) -> None:
         super().__init__(access_key, secret_key)
         self.namespace = "acs_ipv6_bandwidth"
-        self.ProductCategory = "ipv6gateway"
-        self.DimensionsName = "instanceId"  # IPv6 的维度名称
+        self.product_category = "ipv6gateway"
+        self.dimension_name = "instanceId"  # IPv6 的维度名称
 
     def _create_vpc_client(self, region_id: str) -> VpcClient:
         config = open_api_models.Config(
@@ -967,7 +973,7 @@ class IPv6(AliyunInstance):
                 eni_handler = ENIhandler(self.access_key, self.secret_key)
                 await eni_handler.fetch_instance_info(
                     region_id=region_id,
-                    instance_list=eni_ids,
+                    instance_ids=eni_ids,
                     auto_accumulate=True
                 )
                 if not eni_handler.instance_info.empty:
@@ -1006,7 +1012,7 @@ class IPv6(AliyunInstance):
                 ecs_handler = ECShandler(self.access_key, self.secret_key)
                 ecs_result = await ecs_handler.fetch_instance_info(
                     region_id=region_id,
-                    instance_list=instance_ids,
+                    instance_ids=instance_ids,
                     auto_accumulate=False
                 )
                 if ecs_result:

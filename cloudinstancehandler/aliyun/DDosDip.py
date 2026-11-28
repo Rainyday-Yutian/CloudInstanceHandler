@@ -16,4 +16,4 @@ class DDoSDip(AliyunInstance):
     def __init__(self, access_key, secret_key) -> None:
         super().__init__(access_key, secret_key)
         self.namespace = "acs_ddosdip"
-        self.ProductCategory = "ddosdip"
+        self.product_category = "ddosdip"

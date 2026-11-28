@@ -28,7 +28,38 @@
 import functools
 import inspect
 import warnings
-from typing import Callable, Union
+from typing import Callable, Dict, Union
+
+
+def remap_legacy_kwargs(kwargs: dict, mapping: Dict[str, str], defaults: Dict[str, object] = None) -> dict:
+    """
+    别名桩专用的老参数名映射工具（普通函数，非装饰器，仅供废弃别名桩内部使用）。
+
+    1. 按 mapping（老参数名 → 新参数名）把 kwargs 中的老名搬运到新名；
+       若新老名同时传入，视为调用方错误，抛 ValueError。
+    2. defaults 中的键值以 setdefault 方式注入，用于在别名桩中保留
+       老签名的默认行为（如老版默认 statistics_approach=['max']）。
+
+    用法示例（别名桩内）::
+
+        kwargs = remap_legacy_kwargs(
+            kwargs,
+            {"TimeDict": "time_range", "instance_list": "instance_ids"},
+            defaults={"statistics_approach": ["max"]},
+        )
+        return self.fetch_metric_data(*args, **kwargs)
+    """
+    kwargs = dict(kwargs)
+    for old, new in mapping.items():
+        if old in kwargs:
+            if new in kwargs:
+                raise ValueError(
+                    f"参数 {old} 与 {new} 不能同时传入（{old} 是已废弃的老参数名，请只使用 {new}）"
+                )
+            kwargs[new] = kwargs.pop(old)
+    for key, value in (defaults or {}).items():
+        kwargs.setdefault(key, value)
+    return kwargs
 
 
 def deprecated_alias(new_name: Union[str, Callable], removal: str = "a future release") -> Callable:

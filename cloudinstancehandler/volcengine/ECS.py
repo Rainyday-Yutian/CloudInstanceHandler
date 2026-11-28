@@ -97,7 +97,7 @@ class ECS(VolcInstance):
     async def fetch_instance_info(
         self,
         region_id: str,
-        instance_id_list: Optional[List[str]] = None,
+        instance_ids: Optional[List[str]] = None,
         instance_name: Optional[str] = None,
         eip_addresses_list: Optional[List[str]] = None,
         primary_ip_address: Optional[str] = None,
@@ -110,7 +110,7 @@ class ECS(VolcInstance):
 
         Args:
             region_id: 地域ID
-            instance_id_list: 实例ID列表，用于查询特定实例
+            instance_ids: 实例ID列表，用于查询特定实例
             instance_name: 实例名称（支持模糊匹配）
             eip_addresses_list: EIP地址列表
             primary_ip_address: 主IP地址
@@ -142,8 +142,8 @@ class ECS(VolcInstance):
             describe_instances_request.primary_ip_address = primary_ip_address
 
         # DescribeInstances 的 InstanceIds 单次请求上限 100 个，超出自动分批
-        if instance_id_list:
-            id_batches = [instance_id_list[i:i + 100] for i in range(0, len(instance_id_list), 100)]
+        if instance_ids:
+            id_batches = [instance_ids[i:i + 100] for i in range(0, len(instance_ids), 100)]
         else:
             id_batches = [None]
 
@@ -341,7 +341,7 @@ class ENI(VolcInstance):
     async def fetch_instance_info(
         self,
         region_id: str,
-        instance_id_list: Optional[List[str]] = None,
+        instance_ids: Optional[List[str]] = None,
         page_size: int = 100,
         auto_accumulate: bool = True
     ) -> List[Dict[str, Any]]:
@@ -358,7 +358,7 @@ class ENI(VolcInstance):
 
         Args:
             region_id: 地域ID
-            instance_id_list: 网卡ID列表（network_interface_id）
+            instance_ids: 网卡ID列表（network_interface_id）
             page_size: 每页返回数量（max_results）
             auto_accumulate: 是否自动累积到 instance_info
 
@@ -370,8 +370,8 @@ class ENI(VolcInstance):
 
         # DescribeNetworkInterfaces 的 NetworkInterfaceIds 单次请求上限 100 个，
         # 超出会报 LimitExceeded.NetworkInterfaceIDs，此处自动分批
-        if instance_id_list:
-            id_batches = [instance_id_list[i:i + 100] for i in range(0, len(instance_id_list), 100)]
+        if instance_ids:
+            id_batches = [instance_ids[i:i + 100] for i in range(0, len(instance_ids), 100)]
         else:
             id_batches = [None]
 

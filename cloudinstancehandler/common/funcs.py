@@ -44,7 +44,7 @@ def get_time_range(start_offset_days=0,end_offset_days=0,start_offset_hours=0,en
         raise ValueError("Start time must be earlier than End time!")
     if end_datetime - start_datetime > datetime.timedelta(days=60):
         warnings.warn("Time range exceeds 60 days, may exceed API limits.", UserWarning)
-    TimeDict = {
+    time_range = {
         "start_datetime":start_datetime,
         "end_datetime":end_datetime,
         "start_timestamp":int(start_datetime.timestamp()),
@@ -55,8 +55,8 @@ def get_time_range(start_offset_days=0,end_offset_days=0,start_offset_hours=0,en
         "end_timestring_iso8601":end_datetime.strftime("%Y-%m-%dT%H:%M:%S")+"+08:00"
         }
     if print_time_range:
-        print(f"{TimeDict['start_timestring']} -> {TimeDict['end_timestring']}")
-    return TimeDict
+        print(f"{time_range['start_timestring']} -> {time_range['end_timestring']}")
+    return time_range
 
 
 # ==================== 已废弃的 camelCase 兼容别名 ==================== #

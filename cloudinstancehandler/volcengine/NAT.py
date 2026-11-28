@@ -37,7 +37,7 @@ class NAT(VolcInstance):
     async def fetch_instance_info(
         self,
         region_id: str,
-        instance_id_list: Optional[List[str]] = None,
+        instance_ids: Optional[List[str]] = None,
         nat_gateway_name: Optional[str] = None,
         vpc_id: Optional[str] = None,
         subnet_id: Optional[str] = None,
@@ -49,7 +49,7 @@ class NAT(VolcInstance):
 
         Args:
             region_id: 地域ID
-            instance_id_list: NAT 网关ID列表（nat_gateway_id，精确查询；超100自动分批）
+            instance_ids: NAT 网关ID列表（nat_gateway_id，精确查询；超100自动分批）
             nat_gateway_name: NAT 网关名称过滤
             vpc_id: 所属 VPC ID 过滤
             subnet_id: 所属子网 ID 过滤
@@ -64,8 +64,8 @@ class NAT(VolcInstance):
 
         # DescribeNatGateways 的 NatGatewayIds 单次请求有数量上限，超出自动分批
         # （串行分片范式，对齐 hwyun/ECS.py::query_ins_info 与本包 CLB.py）
-        if instance_id_list:
-            id_batches = [instance_id_list[i:i + 100] for i in range(0, len(instance_id_list), 100)]
+        if instance_ids:
+            id_batches = [instance_ids[i:i + 100] for i in range(0, len(instance_ids), 100)]
         else:
             id_batches = [None]
 

@@ -26,14 +26,14 @@ class ECS(HwyunInstance):
     def __init__(self, access_key, secret_key) -> None:
         super().__init__(access_key, secret_key)
         self.namespace = "SYS.ECS"
-        self.DimensionsName = "instance_id"
+        self.dimension_name = "instance_id"
         self.csp_name = "Huawei"
         self.specification_data: pd.DataFrame = pd.DataFrame()
 
     def query_ins_info(
         self,
         region_id: str,
-        instance_id_list: List[str],
+        instance_ids: List[str],
         page_size: int = 100,
         auto_accumulate: bool = True
     ) -> List[Dict[str, Any]]:
@@ -45,7 +45,7 @@ class ECS(HwyunInstance):
 
         Args:
             region_id: 地域ID
-            instance_id_list: 实例ID列表
+            instance_ids: 实例ID列表
             page_size: 每页数量（最大100）
             auto_accumulate: 是否自动累加
 
@@ -66,8 +66,8 @@ class ECS(HwyunInstance):
             request = ListCloudServersRequest()
             request.limit = page_size
 
-            for idx in range(0, len(instance_id_list), page_size):
-                batch_ids = instance_id_list[idx:idx + page_size]
+            for idx in range(0, len(instance_ids), page_size):
+                batch_ids = instance_ids[idx:idx + page_size]
                 request.id = batch_ids
                 response_json = client.list_cloud_servers(request).to_json_object()
                 servers = response_json.get('servers', [])

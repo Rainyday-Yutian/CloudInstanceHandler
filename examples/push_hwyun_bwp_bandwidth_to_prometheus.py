@@ -29,9 +29,11 @@ if __name__ == "__main__":
    VPN_BWP = GBWP(ak,sk)
    VPN_BWP.fetch_instance_info(name_like="vpn")   # 服务端模糊过滤，结果累积到 instance_info
 
-   TimeDict = get_time_range(start_offset_minutes=5, end_offset_minutes=3)
-   df_data_upstream = VPN_BWP.get_metric_data('cn-north-4',instance_list=VPN_BWP.instance_info['id'].to_list(),metric_name="upstream_bandwidth",period="60",TimeDict=TimeDict,statistics_approach=['last'])
-   df_data_downstream = VPN_BWP.get_metric_data('cn-north-4',instance_list=VPN_BWP.instance_info['id'].to_list(),metric_name="downstream_bandwidth",period="60",TimeDict=TimeDict,statistics_approach=['last'])
+   time_range = get_time_range(start_offset_minutes=5, end_offset_minutes=3)
+   # 统一签名 fetch_metric_data：region_id 必须关键字传入（新签名首个位置参数是 instance_ids）；
+   # statistics_approach 需显式传入（缺省 None 返回原始数据）；group_by 缺省按维度列分组
+   df_data_upstream = VPN_BWP.fetch_metric_data(region_id='cn-north-4',instance_ids=VPN_BWP.instance_info['id'].to_list(),metric_name="upstream_bandwidth",period="60",time_range=time_range,statistics_approach=['last'])
+   df_data_downstream = VPN_BWP.fetch_metric_data(region_id='cn-north-4',instance_ids=VPN_BWP.instance_info['id'].to_list(),metric_name="downstream_bandwidth",period="60",time_range=time_range,statistics_approach=['last'])
    df_data = pd.merge(df_data_upstream, df_data_downstream, on='geip_internet_bandwidth_id', how='outer')
    df_data.rename(columns={'geip_internet_bandwidth_id': 'id'}, inplace=True)
    print(df_data)

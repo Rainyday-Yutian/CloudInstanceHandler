@@ -12,7 +12,7 @@ class BasicDataFrame():
         核心数据仓库：
             instance_info: pd.DataFrame 存储实例元信息；如实例ID、实例名称、所属地域等不随时间变化的属性数据，通过子类实现的fetch_instance_info方法获取并积累到此表中。
             instance_data: pd.DataFrame 存储实例数据，经过处理的数据；如精简过的instance_info数据与统计过的metric_data数据merge后存储到此表
-            metric_data: pd.DataFrame 存储时序数据；如监控指标数据等随时间变化的数据，通过子类实现的fetch_metric_data方法获取并积累到此表中。
+            metric_data: pd.DataFrame 存储时序数据；如监控指标数据等随时间变化的数据，通过子类实现的fetch_metric_data方法获取并覆盖更新到此表中（每次查询整体替换，非积累；积累语义仅适用于instance_info）。
         辅助属性：
             identification_str:str 保留字段，默认 "CIH"（Cloud Instance Handler），可用于自动化生成实例的备注信息等。
             csp_name:str 标识具体实现子类所对应的云服务厂商，由子类赋值
@@ -101,7 +101,8 @@ class BasicDataFrame():
         return df
     
     # 对时序数据进行统计(单个字段数据，后期可以考虑多字段fields)
-    def statistic_metric_data(self,field_name:str,statistics_approach:list=['max'],df_data:pd.DataFrame=None,group_by:str=None,rename_field_name:str=None)-> pd.DataFrame:
+    # statistics_approach 合法集合的唯一权威：['last', 'max', 'min', 'avg', 'max_95', 'sum', 'all']，非法值抛 ValueError
+    def statistic_metric_data(self,field_name:str,statistics_approach:list=None,df_data:pd.DataFrame=None,group_by:str=None,rename_field_name:str=None)-> pd.DataFrame:
         if df_data is None or df_data.empty:
             if self.metric_data.empty:
                 raise ValueError("No data available for statistics.")
@@ -109,6 +110,10 @@ class BasicDataFrame():
         if field_name not in df_data.columns:
             raise ValueError(f"Field '{field_name}' not found in DataFrame columns.")
         rename_field_name = rename_field_name or field_name
+
+        # group_by='auto'：全列推断分组（除统计列与时间戳列外的所有列），原华为云基类的默认行为，现为显式取值
+        if group_by == 'auto':
+            group_by = [col for col in df_data.columns if col != field_name and col.lower() != 'timestamp']
 
         if group_by is not None:
             if isinstance(group_by, str):
@@ -127,10 +132,11 @@ class BasicDataFrame():
         #     raise ValueError(f"Invalid statistic value '{statistic}'. Allowed values are: {', '.join(Allowed_Statistics)}")
 
         Allowed_Statistics_Approach = ['last', 'max', 'min', 'avg', 'max_95','sum','all']
+        # None 哨兵默认：显式统计调用必须指定统计方法（falsy 先行判断，避免 'all' in None 的 TypeError）
+        if not statistics_approach:
+            raise ValueError(f"Invalid statistics_approach: must contain at least one of {', '.join(Allowed_Statistics_Approach)}")
         if 'all' in statistics_approach:
             statistics_approach = Allowed_Statistics_Approach[:-1]
-        elif not statistics_approach:
-            raise ValueError(f"Invalid statistics_approach: must contain at least one of {', '.join(Allowed_Statistics_Approach)}")
         elif not set(statistics_approach).issubset(set(Allowed_Statistics_Approach)):
             raise ValueError(f"Invalid statistics_approach value(s): {set(statistics_approach) - set(Allowed_Statistics_Approach)}. Allowed values are: {', '.join(Allowed_Statistics_Approach)}")
 
@@ -158,9 +164,15 @@ class BasicDataFrame():
         if group_by:
             df_statistics = df_data.groupby(group_by).agg(**aggregation_functions).reset_index()
         else:
-            # 不分组则对整表进行统计
-            df_statistics = pd.DataFrame([df_data.agg(aggregation_functions)])
-            # df_statistics = df_data.agg(**aggregation_functions).reset_index()
+            # 不分组则对整表进行统计，输出单行 DataFrame（与分组路径结构一致）
+            # 修复：原实现 pd.DataFrame([df_data.agg(named_tuples)]) 中 DataFrame.agg 不支持
+            # 命名聚合元组语法（仅 groupby.agg 支持），该分支此前无法工作；改用常量分组列复用同一聚合机制
+            df_statistics = (
+                df_data.assign(_cih_all=1)
+                .groupby("_cih_all")
+                .agg(**aggregation_functions)
+                .reset_index(drop=True)
+            )
         return df_statistics
     
     # @functools.wraps(func) # 先注释掉，日后新增日志记录功能再开启
@@ -260,6 +272,11 @@ class BasicDataFrame():
         self.save_instance_info()
         self.save_instance_data()
 
+    # ===== 多维度查询预留桩（勿删）=====
+    # 某些实例类型需要多维度铆钉才能获取数据（如磁盘需 instanceId+device），
+    # 无法用实例属性 dimension_name 的默认单维度，需调用方自行构造多维度数据表/数据结构。
+    # 后期任务开发（见 TODO.md「多维度查询支持」），届时 filter 提供通用行过滤、
+    # generate_dimensions 由 instance_info 生成 dimensions_df。
     def filter(self,df,field,string,operator="contain"):
         pass
 

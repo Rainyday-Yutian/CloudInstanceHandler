@@ -24,7 +24,7 @@ class NGW(AliyunInstance):
     def __init__(self, access_key: str, secret_key: str) -> None:
         super().__init__(access_key, secret_key)
         self.namespace = "acs_nat_gateway"
-        self.ProductCategory = "nat_gateway"
+        self.product_category = "nat_gateway"
 
     def _create_vpc_client(self, region_id: str) -> VpcClient:
         """
@@ -40,7 +40,7 @@ class NGW(AliyunInstance):
     async def fetch_instance_info(
         self,
         region_id: str,
-        instance_list: Optional[List[str]] = None,
+        instance_ids: Optional[List[str]] = None,
         page_size: int = 50,
         auto_accumulate: bool = True
     ) -> List[Dict[str, Any]]:
@@ -49,7 +49,7 @@ class NGW(AliyunInstance):
 
         Args:
             region_id: 地域 ID
-            instance_list: 实例 ID 列表（精确查询）
+            instance_ids: 实例 ID 列表（精确查询）
             page_size: 每页数量（最大 50）
             auto_accumulate: 是否自动累积到 self.instance_info
 
@@ -60,10 +60,10 @@ class NGW(AliyunInstance):
             - 精确查询时，NAT 网关 API 每次只能查 1 个实例
             - 使用并发查询提升批量获取性能
         """
-        if instance_list:
+        if instance_ids:
             return await self._fetch_instances_by_ids_async(
                 region_id=region_id,
-                instance_ids=instance_list,
+                instance_ids=instance_ids,
                 auto_accumulate=auto_accumulate
             )
         else:

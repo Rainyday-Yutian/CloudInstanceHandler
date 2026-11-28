@@ -28,11 +28,11 @@ class GEIP(HwyunInstance):
     def __init__(self, access_key, secret_key) -> None:
         super().__init__(access_key, secret_key)
         self.namespace = "SYS.GEIP"
-        self.DimensionsName = "geip_global_eip_id"
+        self.dimension_name = "geip_global_eip_id"
 
     def fetch_instance_info(
         self,
-        id_list: Optional[List[str]] = None,
+        instance_ids: Optional[List[str]] = None,
         name: Optional[str] = None,
         name_like: Optional[str] = None,
         status: Optional[str] = None,
@@ -46,7 +46,7 @@ class GEIP(HwyunInstance):
         """
         华为云API文档：https://console.huaweicloud.com/apiexplorer/#/openapi/GEIP/doc?api=ListGlobalEips
         Args:
-            id_list: EIP ID列表（精确匹配）
+            instance_ids: EIP ID列表（精确匹配）
             name: EIP名称（精确匹配）
             name_like: EIP名称模糊查询
             status: EIP状态（idle/inuse/pending_create/pending_update等）
@@ -94,8 +94,8 @@ class GEIP(HwyunInstance):
                 request = ListGlobalEipsRequest()
 
                 # 设置查询参数
-                if id_list:
-                    request.id = id_list
+                if instance_ids:
+                    request.id = instance_ids
                 if name:
                     request.name = name
                 if name_like:
@@ -237,7 +237,7 @@ class GEIP(HwyunInstance):
                 port_handler = PORT(self.access_key, self.secret_key)
                 df_port_result = port_handler.fetch_instance_info(
                     region_id=region_id,
-                    instance_id_list=port_ids,
+                    instance_ids=port_ids,
                     max_concurrency=15,
                     auto_accumulate=False
                 )
@@ -288,7 +288,7 @@ class GEIP(HwyunInstance):
                 ecs_handler = ECS(self.access_key, self.secret_key)
                 ecs_info = ecs_handler.query_ins_info(
                     region_id=region_id,
-                    instance_id_list=ecs_targets,
+                    instance_ids=ecs_targets,
                     auto_accumulate=False
                 )
                 if ecs_info:
@@ -303,7 +303,7 @@ class GEIP(HwyunInstance):
                 elb_handler = ELB(self.access_key, self.secret_key)
                 elb_info = elb_handler.fetch_instance_info(
                     region_id=region_id,
-                    instance_id_list=elb_targets,
+                    instance_ids=elb_targets,
                     auto_accumulate=False
                 )
                 if elb_info:
@@ -341,17 +341,20 @@ class GEIP(HwyunInstance):
 
     def get_eip_bandwidth_rank(
         self,
-        time_dict: Dict[str, Any],
+        time_range: Dict[str, Any],
         direction: str = "out",
-        statistics_approach: str = 'max',
+        statistics_approach: Optional[List[str]] = None,
         display_size: int = 99999
     ) -> pd.DataFrame:
         """
         获取带宽排名数据
 
         Args:
-            time_dict: 时间范围字典（参考 get_time_range）
+            time_range: 时间范围字典（参考 get_time_range）
             direction: 流量方向 "out"（上行）或 "in"（下行）
+            statistics_approach: 统计方法列表（默认 ['max']，分析型方法必做统计）。
+                传入多个时全部统计，排名与派生列取首个方法 statistics_approach[0]
+                （后期可适配全统计列，非当前方向）
             display_size: 显示数量限制（默认99999，表示显示所有）
 
         Returns:
@@ -361,6 +364,9 @@ class GEIP(HwyunInstance):
         if self.instance_info.empty:
             print("[Warning] instance_info is empty. Please fetch instance info first.")
             return pd.DataFrame()
+
+        statistics_approach = statistics_approach or ['max']
+        sort_stat = statistics_approach[0]
 
         if direction == "out":
             metric_name = "upstream_bandwidth"
@@ -372,41 +378,41 @@ class GEIP(HwyunInstance):
         self.extract_associate_instance_info()
 
         # 准备昨日时间
-        previous_day_time_dict = get_time_range(
-            start_datetime=time_dict['end_datetime']-datetime.timedelta(days=1,minutes=5),
-            end_datetime=time_dict['end_datetime']-datetime.timedelta(days=1)
+        previous_day_time_range = get_time_range(
+            start_datetime=time_range['end_datetime']-datetime.timedelta(days=1,minutes=5),
+            end_datetime=time_range['end_datetime']-datetime.timedelta(days=1)
         )
-        display_metric_name = f'previous_day_{metric_name}'
+        previous_metric_name = f'previous_day_{metric_name}'
 
         # 异步并发获取两个时间段的数据
         async def fetch_both():
             """并发获取当前和昨日数据"""
             async def fetch_current():
-                return self.get_metric_data(
+                return self.fetch_metric_data(
                     region_id="cn-north-4",
-                    instance_list=self.instance_info['id'].tolist(),
+                    instance_ids=self.instance_info['id'].tolist(),
                     metric_name=metric_name,
-                    TimeDict=time_dict,
+                    time_range=time_range,
                     period="60",
-                    filter="max",
+                    native_filter="max",
                     field_name="max",
-                    statistics_approach=[statistics_approach],
-                    group_by=self.DimensionsName,
+                    statistics_approach=statistics_approach,
+                    group_by=self.dimension_name,
                     rename_field_name=metric_name
                 )
 
             async def fetch_previous():
-                return self.get_metric_data(
+                return self.fetch_metric_data(
                     region_id="cn-north-4",
-                    instance_list=self.instance_info['id'].tolist(),
+                    instance_ids=self.instance_info['id'].tolist(),
                     metric_name=metric_name,
-                    TimeDict=previous_day_time_dict,
+                    time_range=previous_day_time_range,
                     period="60",
-                    filter="max",
+                    native_filter="max",
                     field_name="max",
-                    statistics_approach=[statistics_approach],
-                    group_by=self.DimensionsName,
-                    rename_field_name=display_metric_name
+                    statistics_approach=statistics_approach,
+                    group_by=self.dimension_name,
+                    rename_field_name=previous_metric_name
                 )
 
             return await asyncio.gather(fetch_current(), fetch_previous())
@@ -417,15 +423,15 @@ class GEIP(HwyunInstance):
         except RuntimeError:
             df_data, df_previous = asyncio.run(fetch_both())
         # 合并指标数据
-        df_metrics_merged = pd.merge(df_data, df_previous, on=self.DimensionsName, how='left')
-        df_metrics_merged.rename(columns={self.DimensionsName: 'id'}, inplace=True)
+        df_metrics_merged = pd.merge(df_data, df_previous, on=self.dimension_name, how='left')
+        df_metrics_merged.rename(columns={self.dimension_name: 'id'}, inplace=True)
 
-        # 计算指标
+        # 计算指标（排名/派生列取首个统计方法）
         self.instance_data = pd.merge(self.instance_info, df_metrics_merged, on=['id'], how='left')
-        self.instance_data['query_bandwidth'] = (self.instance_data[f'{metric_name}_{statistics_approach}'] / (1000**2)).round(2)
-        self.instance_data['previous_day_bandwidth'] = (self.instance_data[f'{display_metric_name}_{statistics_approach}'] / (1000**2)).round(2)
+        self.instance_data['query_bandwidth'] = (self.instance_data[f'{metric_name}_{sort_stat}'] / (1000**2)).round(2)
+        self.instance_data['previous_day_bandwidth'] = (self.instance_data[f'{previous_metric_name}_{sort_stat}'] / (1000**2)).round(2)
         self.instance_data['bandwidth_delta'] = (self.instance_data['query_bandwidth'] - self.instance_data['previous_day_bandwidth']).round(2)
-        self.instance_data.sort_values(by=[f'{metric_name}_{statistics_approach}'], ascending=False, inplace=True)
+        self.instance_data.sort_values(by=[f'{metric_name}_{sort_stat}'], ascending=False, inplace=True)
         self.instance_data.reset_index(drop=True, inplace=True)
 
         result_df = self.query_binded_info(return_raw=False, input_df=self.instance_data.head(display_size))
@@ -438,13 +444,13 @@ class GBWP(HwyunInstance):
     def __init__(self, access_key, secret_key) -> None:
         super().__init__(access_key, secret_key)
         self.namespace = "SYS.GEIP"
-        self.DimensionsName = "geip_internet_bandwidth_id"
+        self.dimension_name = "geip_internet_bandwidth_id"
         self.csp_name = "Huawei"
         self.EIPsFromAllGBWP = None
 
     def fetch_instance_info(
         self,
-        instance_id_list: Optional[List[str]] = None,
+        instance_ids: Optional[List[str]] = None,
         name_like: Optional[str] = None,
         status: Optional[str] = None,
         ext_fields: Optional[List[str]] = None,
@@ -457,7 +463,7 @@ class GBWP(HwyunInstance):
         华为云API文档：https://console.huaweicloud.com/apiexplorer/#/openapi/GEIP/doc?api=ListInternetBandwidths
 
         Args:
-            instance_id_list: 带宽包ID列表（精确匹配）
+            instance_ids: 带宽包ID列表（精确匹配）
             name_like: 带宽包名称模糊查询
             status: 带宽包状态（active/idle/creating/deleting等）
             ext_fields: 额外返回的字段（如：traffic_distribution、is_pre_paid）
@@ -497,8 +503,8 @@ class GBWP(HwyunInstance):
                 request = ListInternetBandwidthsRequest()
 
                 # 设置查询参数
-                if instance_id_list:
-                    request.id = instance_id_list
+                if instance_ids:
+                    request.id = instance_ids
                 if name_like:
                     request.name_like = name_like
                 if status:
@@ -610,7 +616,7 @@ class PORT(HwyunInstance):
     async def fetch_instance_info_async(
         self,
         region_id: str,
-        instance_id_list: Optional[List[str]] = None,
+        instance_ids: Optional[List[str]] = None,
         max_concurrency: int = 10,
         auto_accumulate: bool = True
     ) -> List[Dict[str, Any]]:
@@ -621,15 +627,15 @@ class PORT(HwyunInstance):
 
         Args:
             region_id: 地域ID
-            instance_id_list: 网卡ID列表
+            instance_ids: 网卡ID列表
             max_concurrency: 最大并发数（默认10，可根据API限流调整）
             auto_accumulate: 是否自动累加
 
         Returns:
             List[Dict]: 原始记录列表
         """
-        if not instance_id_list:
-            print("[Warning] instance_id_list is empty. Returning empty list.")
+        if not instance_ids:
+            print("[Warning] instance_ids is empty. Returning empty list.")
             return []
 
         credentials = BasicCredentials(self.access_key, self.secret_key)
@@ -664,7 +670,7 @@ class PORT(HwyunInstance):
                     return None
 
         # 创建所有并发任务
-        tasks = [fetch_single(port_id) for port_id in instance_id_list]
+        tasks = [fetch_single(port_id) for port_id in instance_ids]
 
         # 并发执行（忽略异常）
         results = await asyncio.gather(*tasks, return_exceptions=True)
@@ -685,7 +691,7 @@ class PORT(HwyunInstance):
     def fetch_instance_info(
         self,
         region_id: str,
-        instance_id_list: Optional[List[str]] = None,
+        instance_ids: Optional[List[str]] = None,
         private_ip_address_list: Optional[List[str]] = None,
         page_size: int = 50,
         max_concurrency: int = 10,
@@ -696,7 +702,7 @@ class PORT(HwyunInstance):
 
         Args:
             region_id: 地域ID
-            instance_id_list: 网卡ID列表
+            instance_ids: 网卡ID列表
             private_ip_address_list: 私有IP列表（未实现）
             page_size: 每页数量（向后兼容参数，实际未使用）
             max_concurrency: 最大并发数（默认10，可根据API限流调整）
@@ -705,18 +711,18 @@ class PORT(HwyunInstance):
         Returns:
             List[Dict]: 原始记录列表
         """
-        if not instance_id_list:
-            print("[Warning] instance_id_list is empty. Returning empty list.")
+        if not instance_ids:
+            print("[Warning] instance_ids is empty. Returning empty list.")
             return []
 
         # 运行异步并发方法
         try:
             loop = asyncio.get_running_loop()
             return loop.run_until_complete(
-                self.fetch_instance_info_async(region_id, instance_id_list, max_concurrency, auto_accumulate)
+                self.fetch_instance_info_async(region_id, instance_ids, max_concurrency, auto_accumulate)
             )
         except RuntimeError:
             # 没有运行的事件循环，创建新循环
             return asyncio.run(
-                self.fetch_instance_info_async(region_id, instance_id_list, max_concurrency, auto_accumulate)
+                self.fetch_instance_info_async(region_id, instance_ids, max_concurrency, auto_accumulate)
             )

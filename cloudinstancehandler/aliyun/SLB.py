@@ -24,7 +24,7 @@ class SLB(AliyunInstance):
     def __init__(self, access_key: str, secret_key: str) -> None:
         super().__init__(access_key, secret_key)
         self.namespace = "acs_slb_dashboard"
-        self.ProductCategory = "slb"
+        self.product_category = "slb"
 
     def _create_slb_client(self, region_id: str) -> SlbClient:
         """
@@ -41,7 +41,7 @@ class SLB(AliyunInstance):
     async def fetch_instance_info(
         self,
         region_id: str,
-        instance_list: Optional[List[str]] = None,
+        instance_ids: Optional[List[str]] = None,
         page_size: int = 10,
         auto_accumulate: bool = True
     ) -> List[Dict[str, Any]]:
@@ -50,7 +50,7 @@ class SLB(AliyunInstance):
 
         Args:
             region_id: 地域 ID
-            instance_list: 实例 ID 列表（精确查询）
+            instance_ids: 实例 ID 列表（精确查询）
             page_size: 每页数量（精确查询时每批10个，分页查询时最大100）
             auto_accumulate: 是否自动累积到 self.instance_info
 
@@ -61,10 +61,10 @@ class SLB(AliyunInstance):
             - 阿里云 SLB API 精确查询时，单次最多支持 10 个 LoadBalancerId
             - 使用并发查询提升批量获取性能
         """
-        if instance_list:
+        if instance_ids:
             return await self._fetch_instances_by_ids_async(
                 region_id=region_id,
-                instance_ids=instance_list,
+                instance_ids=instance_ids,
                 page_size=page_size,
                 auto_accumulate=auto_accumulate
             )
