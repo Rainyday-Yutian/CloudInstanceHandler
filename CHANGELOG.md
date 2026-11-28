@@ -1,4 +1,12 @@
 # 变更日志
+## [2.0.1] - 2026-11-29
+
+### Fixed
+
+- 阿里云 CBWP（共享带宽包）功能整体不可用：`DescribeCommonBandwidthPackages` 两处请求构造漏传 `region_id`（Tea SDK 不会从 client config 注入 API 参数，必须显式设置），API 返回 `MissingParameter` 且被异常容忍逻辑吞掉，下游表现为"恒为空/假 404"。**历史遗留缺陷（1.1.0 即存在），非 2.0.0 接口统一化引入**，由下游调用方（intetool-backend）真实冒烟发现
+- 阿里云 NGW（NAT 网关）同款缺陷一并修复：`DescribeNatGateways` 两处请求构造补 `region_id`；全量排查确认阿里侧其余 Request 构造均已显式传参（AntiDDoS/RAM 为中心化 API，模型无 region 字段，不涉及）
+- 吞异常策略调整：CBWP/NGW 拉取路径中参数级错误（`MissingParameter`/`InvalidParameter`）不再被静默容忍，立即上抛调用方（资源不存在/网络/授权类错误仍保持容错返回空）；单查路径日志级别 `[Warn]`→`[Error]`
+
 ## [2.0.0] - 2026-11-29
 
 > 本大版本包含接口统一化中**无兼容层的破坏性变更**（子类层 `fetch_instance_info` 系列与 `get_eip_bandwidth_rank` 的参数改名，见下文 ⚠️ 标注）：调用方传旧参数名会收到 TypeError，需按 README「命名规范说明」对照迁移；四云基类指标方法的老方法名/老参数名仍有兼容别名桩过渡（至少存活至下一个 MINOR 周期后移除）。

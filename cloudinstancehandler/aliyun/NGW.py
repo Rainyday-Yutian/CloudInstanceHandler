@@ -88,6 +88,7 @@ class NGW(AliyunInstance):
             async with sem:
                 try:
                     req = vpc_models.DescribeNatGatewaysRequest(
+                        region_id=region_id,  # 必须显式设置 region_id（Tea SDK 不会从 client config 注入 API 参数）
                         page_size=1,
                         page_number=1,
                         nat_gateway_id=nat_gateway_id
@@ -96,7 +97,10 @@ class NGW(AliyunInstance):
                     items = resp.body.nat_gateways.nat_gateway or []
                     return [item.to_map() for item in items]
                 except Exception as e:
-                    print(f"[Warn] Failed to fetch NGW {nat_gateway_id} in {region_id}: {e}")
+                    # 参数级错误立即上抛，避免被吞成"恒为空/假404"（同 CBWP region_id 漏传教训）
+                    if "MissingParameter" in str(e) or "InvalidParameter" in str(e):
+                        raise
+                    print(f"[Error] Failed to fetch NGW {nat_gateway_id} in {region_id}: {e}")
                     return []
 
         semaphore = asyncio.Semaphore(5)
@@ -127,6 +131,7 @@ class NGW(AliyunInstance):
         """
         client = self._create_vpc_client(region_id)
         req = vpc_models.DescribeNatGatewaysRequest(
+            region_id=region_id,  # 必须显式设置 region_id（Tea SDK 不会从 client config 注入 API 参数）
             page_size=page_size,
             page_number=1
         )
@@ -150,6 +155,9 @@ class NGW(AliyunInstance):
 
                 req.page_number += 1
             except Exception as e:
+                # 参数级错误立即上抛，避免被吞成"恒为空"（同 CBWP region_id 漏传教训）
+                if "MissingParameter" in str(e) or "InvalidParameter" in str(e):
+                    raise
                 print(f"[Error] Failed to fetch NGW instances in {region_id}: {e}")
                 break
 

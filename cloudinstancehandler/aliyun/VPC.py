@@ -72,6 +72,7 @@ class CBWP(AliyunInstance):
         async def _fetch_one(bandwidth_package_id: str, sem: asyncio.Semaphore) -> List[Dict]:
             async with sem:  # 获取信号量，控制并发度
                 req = vpc_models.DescribeCommonBandwidthPackagesRequest(
+                    region_id=region_id,  # 必须显式设置 region_id（Tea SDK 不会从 client config 注入 API 参数）
                     bandwidth_package_id=bandwidth_package_id,
                     page_size=1,
                     page_number=1
@@ -81,7 +82,10 @@ class CBWP(AliyunInstance):
                     items = resp.body.common_bandwidth_packages.common_bandwidth_package or []
                     return [item.to_map() for item in items]
                 except Exception as e:
-                    print(f"[Warn] Failed to fetch CBWP {bandwidth_package_id} in {region_id}: {e}")
+                    # 参数级错误立即上抛，避免被吞成"恒为空/假404"（2026-11-29 CBWP 漏传 region_id 教训）
+                    if "MissingParameter" in str(e) or "InvalidParameter" in str(e):
+                        raise
+                    print(f"[Error] Failed to fetch CBWP {bandwidth_package_id} in {region_id}: {e}")
                     # log.Warning(f"Failed to fetch CBWP {cbwp_id} in {region_id}: {e}")
                     return []  # 失败返回空列表，不中断整体流程
 
@@ -104,6 +108,7 @@ class CBWP(AliyunInstance):
         records: List[Dict[str, Any]] = []
         total_count: Optional[int] = None
         req = vpc_models.DescribeCommonBandwidthPackagesRequest(
+            region_id=region_id,  # 必须显式设置 region_id（Tea SDK 不会从 client config 注入 API 参数）
             page_size=page_size,
             page_number=1
         )
@@ -124,6 +129,9 @@ class CBWP(AliyunInstance):
                 req.page_number += 1
 
             except Exception as e:
+                # 参数级错误立即上抛，避免被吞成"恒为空"（2026-11-29 CBWP 漏传 region_id 教训）
+                if "MissingParameter" in str(e) or "InvalidParameter" in str(e):
+                    raise
                 print(f"[Error] Failed to fetch page {req.page_number} in {region_id}: {e}")
                 break
 
