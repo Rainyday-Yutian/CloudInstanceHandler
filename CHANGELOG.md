@@ -41,7 +41,7 @@
   - ⚠️ 子类层参数改名**无兼容层**（方法名未变、别名桩无法挂靠），外部老调用传旧参数名会收到 TypeError，需直接改名
   - 生产打点脚本 `script/data_doting/push_geip_bandwidth.py` 调用已迁移新签名（`fetch_metric_data` + 新参数名；密钥未触碰，迁移 `.env` 仍为独立待办）
   - `common/funcs.py::get_time_range` 内部局部变量 `TimeDict`→`time_range`（纯命名一致性）
-  - README 更新：统一约定表、典型工作流示例、命名对照表（新增参数名映射表）、「异步策略」过时表述修正（华为云 IAM、VPC/GBWP 已有 async 方法）；CLAUDE.md「易踩的坑」第一条改写为统一后的接口规范
+  - README 更新：统一约定表、典型工作流示例、命名对照表（新增参数名映射表）、「异步策略」过时表述修正（华为云 IAM、VPC/GBWP 已有 async 方法）
 - setup.py：四云官方 SDK 直接声明进 `install_requires`（原仅 pandas/openpyxl/requests）：腾讯云 `tencentcloud-sdk-python` 单体完整包；华为云 `huaweicloudsdkall`、火山云 `volcengine-python-sdk` 官方全量元包；阿里云无官方完整包，按实际 import 列出产品包（老一代 core/cms + 新一代 Tea 系）。`pip install -e .` 即全量就绪
 
 ### Deprecated
@@ -74,8 +74,6 @@
 ### Removed
 
 - 老的 `*insdatahandler.py` 单体文件与 `common/common.py` 从代码库移除归档；examples 适配新模块结构
-
-> 迁移细节与技术要点见 [docs/MIGRATION_SUMMARY.md](docs/MIGRATION_SUMMARY.md)
 
 ## [1.0.0] - 2025-10-24
 
