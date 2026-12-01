@@ -1,6 +1,6 @@
 # tests/integration/test_eip.py
 """
-华为云 GEIP（demo-biz）带宽采集 + Prometheus 指标构建 集成测试
+华为云 GEIP 带宽采集 + Prometheus 指标构建 集成测试
 （迁移自 script/eip_test.py，明文 AKSK 已改经 .env 注入）。
 
 ⚠️ 行为变更：原脚本会真实 push_to_gateway 到生产 pushgateway（http://your.pushgateway:9091）。
@@ -10,8 +10,11 @@
 生产版打点脚本在 script/data_doting/push_geip_bandwidth.py（未迁移，保持不动）。
 
 运行：pytest -m integration tests/integration/test_eip.py
-未配置 HWYUN_ACCESS_KEY / HWYUN_SECRET_KEY 或缺 prometheus_client 时自动 skip。
+未配置 HWYUN_ACCESS_KEY / HWYUN_SECRET_KEY、TEST_HWYUN_GEIP_NAME_LIKE
+或缺 prometheus_client 时自动 skip。
 """
+import os
+
 import pandas as pd
 import pytest
 
@@ -25,12 +28,19 @@ pytestmark = pytest.mark.integration
 
 
 def test_geip_bandwidth_metrics(credentials):
-    """demo-biz GEIP 拉取 → 出入带宽指标 → 统一 schema → Prometheus 指标构建"""
+    """GEIP 拉取 → 出入带宽指标 → 统一 schema → Prometheus 指标构建
+
+    查询目标经 TEST_HWYUN_GEIP_NAME_LIKE 注入（GEIP 名称模糊匹配串）：
+    真实业务名不入仓库，未配置时自动 skip。
+    """
     ak, sk = credentials("hwyun")
+    name_like = os.getenv("TEST_HWYUN_GEIP_NAME_LIKE")
+    if not name_like:
+        pytest.skip("TEST_HWYUN_GEIP_NAME_LIKE not configured (GEIP 名称模糊匹配串, see .env.example)")
 
     geip_obj = GEIP(ak, sk)
-    geip_obj.fetch_instance_info(name_like="demo-biz")
-    assert not geip_obj.instance_info.empty, "未找到 name_like='demo-biz' 的 GEIP 实例"
+    geip_obj.fetch_instance_info(name_like=name_like)
+    assert not geip_obj.instance_info.empty, f"未找到 name_like={name_like!r} 的 GEIP 实例"
     # isp 字段值替换：CT -> tel, CU -> cnc, CM -> mob
     isp_mapping = {"CT": "tel", "CU": "cnc", "CM": "mob"}
     geip_obj.instance_info["isp"] = geip_obj.instance_info["isp"].replace(isp_mapping)
