@@ -18,7 +18,7 @@
 ## 安装
 
 ```bash
-git clone https://github.com/Rainyday-Yutian/CloudInstanceHandler.git
+git clone https://github.com/RainReam233/CloudInstanceHandler.git
 cd CloudInstanceHandler
 pip install -e .
 ```
