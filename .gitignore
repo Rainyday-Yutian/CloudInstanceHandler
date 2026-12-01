@@ -49,4 +49,3 @@ temp/*
 script/*
 # 内部/agent 文档（仅本地保留，不随仓库发布）
 CLAUDE.md
-docs/

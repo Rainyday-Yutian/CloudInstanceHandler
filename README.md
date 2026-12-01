@@ -57,6 +57,7 @@ cloudinstancehandler/
     └── common_request.py       # VCM 通用签名请求
 examples/                       # 使用示例
 sender/                         # 消息通知（钉钉机器人等）
+docs/                           # 专题文档
 ```
 
 ## 设计范式
