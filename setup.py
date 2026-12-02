@@ -7,6 +7,7 @@ setup(
     description="A unified multi-cloud instance monitoring & metrics collection toolkit (Aliyun / Huawei Cloud / Tencent Cloud / Volc Engine)",
     author="Crazy",
     author_email="raindream233@foxmail.com",
+    license="Apache-2.0",
     packages=find_packages(),                # 自动发现：cloudinstancehandler, sender 等
     package_data={
         'cloudinstancehandler': ['py.typed'],  # 如果是库，可选
