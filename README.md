@@ -40,7 +40,9 @@ cloudinstancehandler/
 │   ├── NGW.py                  # NAT 网关
 │   ├── AntiDDoS.py             # DDoS 防护
 │   ├── DDosDip.py              # DDoS 高防（新BGP）
-│   └── RAM.py                  # 访问控制
+│   ├── RAM.py                  # 访问控制
+│   ├── Resource.py             # 资源中心（账号级资源清单）
+│   └── CMS.py                  # 云监控告警规则
 ├── hwyun/                      # 华为云（基类 HwyunInstance）
 │   ├── ECS.py  ELB.py  IAM.py
 │   ├── RMS.py                  # 账号级资源清单（资源概览 / 按类型拉取明细）
@@ -49,6 +51,8 @@ cloudinstancehandler/
 ├── tencentcloud/               # 腾讯云（基类 TencentCloudInstance）
 │   ├── VPC.py                  # BWP / EIP / ENI
 │   ├── CAM.py                  # 访问管理
+│   ├── Resource.py             # 资源中心（账号级资源清单）
+│   ├── Monitor.py              # 云监控告警策略
 │   └── CVM.py                  # 占位，待迁移
 └── volcengine/                 # 火山云（基类 VolcInstance，全异步实现）
     ├── ECS.py                  # ECS / ENI / Disks
