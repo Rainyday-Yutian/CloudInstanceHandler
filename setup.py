@@ -35,6 +35,8 @@ setup(
         "alibabacloud_slb20140515",
         "alibabacloud_ram20150501",
         "alibabacloud_antiddos_public20170518",
+        "alibabacloud_resourcecenter20221201",  # 资源中心（账号级资源清单，SearchResources/GetResourceCounts）
+        "alibabacloud_cms20190101",             # 新一代 Tea 云监控（告警规则 DescribeMetricRuleList；老 aliyun-python-sdk-cms 待基类迁移后移除）
     ],
     extras_require={
         "dev": ["pytest", "pytest-asyncio", "python-dotenv"],

@@ -21,6 +21,8 @@ from cloudinstancehandler.aliyun.ECS import ECS, Disks, AutoSnapshotPolicy
 from cloudinstancehandler.aliyun.NGW import NGW
 from cloudinstancehandler.aliyun.SLB import SLB
 from cloudinstancehandler.aliyun.AntiDDoS import AntiDDoS
+from cloudinstancehandler.aliyun.Resource import Resource
+from cloudinstancehandler.aliyun.CMS import CMS
 from cloudinstancehandler.common.funcs import get_time_range
 
 pytestmark = pytest.mark.integration
@@ -65,6 +67,45 @@ def test_ecs_fetch_instance_info_and_metric(credentials):
     print(f"[3] 缺省 statistics_approach → 原始点 {df_raw.shape[0]} 行")
 
     print(f"\n总耗时: {time.time() - start_time:.2f} 秒")
+
+
+def test_resource_center(credentials):
+    """资源中心（ResourceCenter）冒烟：服务状态 → 资源计数 → 资源清单抽样拉取
+
+    账号级中心化 API；未开通资源中心时自动 skip（开通属写操作，测试中不代做）。
+    """
+    ak, sk = credentials("aliyun")
+    res = Resource(ak, sk)
+
+    status = asyncio.run(res.fetch_service_status())
+    print(f"[1] fetch_service_status: {status}")
+    if status.get("ServiceStatus") != "Enabled":
+        pytest.skip("ResourceCenter 未开通")
+
+    df_counts = asyncio.run(res.fetch_resource_counts("ResourceType"))
+    print(f"[2] fetch_resource_counts:\n{df_counts.to_string(index=False)}")
+    assert {"count", "group_name"} <= set(df_counts.columns), f"输出列异常: {df_counts.columns.tolist()}"
+
+    records = asyncio.run(res.fetch_instance_info(page_size=20, max_pages=1, sleep_time=0))
+    print(f"[3] fetch_instance_info: 本次抽样 {len(records)} 条, instance_info 共 {len(res.instance_info)} 行")
+
+
+def test_cms_alarm_rules(credentials):
+    """云监控告警规则冒烟：规则拉取 + 本地展开规则×资源明细"""
+    ak, sk = credentials("aliyun")
+    cms = CMS(ak, sk)
+
+    rules = asyncio.run(cms.fetch_alarm_rules())
+    print(f"[1] fetch_alarm_rules: {len(rules)} 条规则")
+    if rules:
+        print(f"    规则字段示例: {sorted(rules[0].keys())}")
+
+    df = cms.fetch_alarms_associated_resources()
+    if not df.empty:
+        print(f"[2] fetch_alarms_associated_resources:\n{df.head().to_string(index=False)}")
+        assert {"alarm_id", "resource_id", "scope"} <= set(df.columns), f"统一列缺失: {df.columns.tolist()}"
+    else:
+        print("[2] fetch_alarms_associated_resources: 无规则或规则未展开出资源（空表）")
 
 
 # ==================== 以下为原脚本中注释保留的试验片段（按需取用，ak/sk 经 credentials("aliyun") 获取） ====================
