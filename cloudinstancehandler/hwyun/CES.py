@@ -13,7 +13,8 @@
 注意：
 - 告警规则用 CES v2；基类 fetch_metric_data 的指标查询用 CES v1，两者并存互不影响
 - 老实现的列改名约定移至 fetch_alarms_associated_resources 合并层：
-  规则侧 name→alarm_name、type→alarm_app_type；资源侧 name→type_name、value→id
+  规则侧 name→alarm_name、type→alarm_app_type；资源侧 name→type_name、value→resource_id
+  （resource_id 为四云统一规范列，跨云 join 键）
 - 参数级错误（HTTP 400）立即上抛；其余错误（权限/网络等）打印 [Error] 容错返回已收集部分
   （对齐 2.0.1+ 吞异常策略）
 """
@@ -153,7 +154,8 @@ class CES(HwyunInstance):
         fetch_alarm_rule_resources，资源记录与规则记录按 alarm_id 左连接
         （每行一个"规则-资源"对；无关联资源的规则不出现在结果中，与老实现一致）。
         合并前列改名（沿用老实现约定）：
-        - 资源侧：name→type_name、value→id（id 即实例 ID，可与资源清单表按 id 关联）
+        - 资源侧：name→type_name、value→resource_id（resource_id 即实例 ID，
+          四云统一规范列，可与 RMS 资源清单的 id 列关联）
         - 规则侧：name→alarm_name、type→alarm_app_type
 
         Args:
@@ -189,7 +191,7 @@ class CES(HwyunInstance):
             return self.instance_data
 
         df_resources = pd.DataFrame(resource_records)
-        df_resources.rename(columns={'name': 'type_name', 'value': 'id'}, inplace=True)
+        df_resources.rename(columns={'name': 'type_name', 'value': 'resource_id'}, inplace=True)
         df_rules_renamed = df_rules.rename(columns={'name': 'alarm_name', 'type': 'alarm_app_type'})
         self.instance_data = pd.merge(df_resources, df_rules_renamed, how='left', on='alarm_id')
         return self.instance_data

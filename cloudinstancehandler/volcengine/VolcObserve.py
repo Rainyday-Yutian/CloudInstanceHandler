@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 import pandas as pd
 
 from cloudinstancehandler.volcengine.VolcInstance import VolcInstance
+from cloudinstancehandler.common.deprecated import deprecated_alias
 
 import volcenginesdkcore
 import volcenginesdkvolcobserve
@@ -17,10 +18,12 @@ class OBServer(VolcInstance):
     火山云可观测平台（VolcObserve）告警规则
 
     重构要点（原 volcinsdatahandler.OBServer）：
-    - getRules → fetch_rules（异步，page_number 分页）
+    - getRules → fetch_rules → fetch_alarm_rules（四云统一契约名；异步，page_number 分页）
       注意行为变更：老实现将新数据前插到 InsInfo（concat([df_data, self.InsInfo])），
       现改为与其他模块一致的正常追加（_accumulate_instance_info）
-    - expandInsInfo → expand_instance_info（结果存 instance_data，原为 InsData）
+    - expandInsInfo → expand_instance_info → fetch_alarms_associated_resources
+      （四云统一契约名；结果存 instance_data，原为 InsData；展开列已由 ResourceID
+      统一改名为规范列 resource_id，与其余三云一致）
     """
 
     def __init__(self, access_key: str, secret_key: str) -> None:
@@ -31,7 +34,7 @@ class OBServer(VolcInstance):
         configuration = self._create_configuration(region_id)
         return volcenginesdkvolcobserve.VOLCOBSERVEApi(volcenginesdkcore.ApiClient(configuration))
 
-    async def fetch_rules(
+    async def fetch_alarm_rules(
         self,
         rule_name: Optional[str] = None,
         region_id: str = "cn-beijing",
@@ -89,27 +92,41 @@ class OBServer(VolcInstance):
 
         return raw_records
 
-    def expand_instance_info(self) -> pd.DataFrame:
+    def fetch_alarms_associated_resources(self) -> pd.DataFrame:
         """
-        展开 instance_info 中告警规则的 original_dimensions 字段
+        对 instance_info 中已累积的告警规则逐资源展开，合并为分析表（存入 self.instance_data）
 
-        提取 original_dimensions 中的 ResourceID 并 explode 为逐资源行，
-        结果存入 self.instance_data 并返回。
+        四云统一契约方法名（华为云 CES / 阿里云 CMS / 腾讯云 Monitor 同名）。
+        提取规则 original_dimensions 字段中的 ResourceID 列表并 explode 为逐资源行，
+        展开列统一改名为规范列 resource_id（与其余三云一致，跨云可按此列直接 join）。
 
         Returns:
-            pd.DataFrame: 展开后的数据表
+            pd.DataFrame: 规则×资源展开表（每行一个"规则-资源"对；无关联资源的规则
+            展开后 resource_id 为 NaN，语义同阿里/腾讯的 scope='ALL' 形态）
         """
         if self.instance_info.empty:
-            print("[Info] instance_info is empty. Please call fetch_rules first.")
+            print("[Info] instance_info is empty. Please call fetch_alarm_rules first.")
             return pd.DataFrame()
 
         df = self.instance_info.copy()
         df['original_dimensions'] = df['original_dimensions'].apply(
             lambda x: {} if pd.isna(x) else x
         )
-        df['ResourceID'] = df['original_dimensions'].apply(
+        df['resource_id'] = df['original_dimensions'].apply(
             lambda x: x.get('ResourceID', []) if isinstance(x, dict) else []
         )
-        df_exploded = df.explode('ResourceID').reset_index(drop=True)
+        df_exploded = df.explode('resource_id').reset_index(drop=True)
         self.instance_data = df_exploded
         return df_exploded
+
+    # ==================== 已废弃的兼容别名 ==================== #
+
+    @deprecated_alias("fetch_alarm_rules")
+    async def fetch_rules(self, *args, **kwargs):
+        """[已废弃别名] 请改用 fetch_alarm_rules（签名不变）"""
+        return await self.fetch_alarm_rules(*args, **kwargs)
+
+    @deprecated_alias("fetch_alarms_associated_resources")
+    def expand_instance_info(self, *args, **kwargs):
+        """[已废弃别名] 请改用 fetch_alarms_associated_resources（注意：展开列已由 ResourceID 改名为 resource_id）"""
+        return self.fetch_alarms_associated_resources(*args, **kwargs)
