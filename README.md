@@ -55,8 +55,8 @@ cloudinstancehandler/
     ├── VPC.py                  # EIP / BandwidthPackage
     ├── RDS.py  Redis.py  CLB.py  NAT.py  IAM.py
     ├── VolcObserve.py          # 可观测告警规则
-    ├── Resource.py             # ResourceCenter 资源搜索
-    └── common_request.py       # VCM 通用签名请求
+    ├── Resource.py             # ResourceCenter 资源搜索（官方 SDK；*_signed 为手写签名降级版）
+    └── common_request.py       # VCM 通用签名请求（Resource 的 *_signed 降级方法使用）
 examples/                       # 使用示例
 sender/                         # 消息通知（钉钉机器人等）
 docs/                           # 专题文档

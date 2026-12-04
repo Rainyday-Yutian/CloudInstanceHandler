@@ -14,6 +14,7 @@ import pytest
 from cloudinstancehandler.volcengine.IAM import IAM
 from cloudinstancehandler.volcengine.ECS import ECS
 from cloudinstancehandler.volcengine.VPC import BandwidthPackage
+from cloudinstancehandler.volcengine.Resource import Resource
 from cloudinstancehandler.common.funcs import get_time_range
 
 pytestmark = pytest.mark.integration
@@ -30,6 +31,25 @@ def test_ecs_fetch_regions(credentials):
     assert not df_regions.empty, "fetch_regions 返回为空"
     # raw_data=True 时返回原始 List[Dict]
     # pprint(asyncio.run(ecs.fetch_regions(raw_data=True)))
+
+
+def test_resource_center_search(credentials):
+    """ResourceCenter 资源清单（官方 SDK 版）：资源计数 + 首页明细抽样（max_pages=1 不拉全量）"""
+    ak, sk = credentials("volcengine")
+    resource = Resource(ak, sk)
+
+    df_counts = asyncio.run(resource.fetch_resource_counts(group_by_key="ResourceType"))
+    print("\n===== Resource.fetch_resource_counts() =====")
+    print(df_counts.head(20).to_string())
+    assert not df_counts.empty, "资源计数为空"
+    assert set(df_counts.columns) >= {"count", "group_name"}
+
+    records = asyncio.run(resource.fetch_instance_info(page_size=20, max_pages=1, sleep_time=0))
+    print(f"[test] 首页资源明细: {len(records)} 条，instance_info: {resource.instance_info.shape}")
+    assert len(resource.instance_info) == len(records)
+    if records:
+        # SDK 版返回 snake_case 字段（签名版 *_signed 为 PascalCase）
+        assert 'resource_id' in records[0], f"字段命名异常: {list(records[0].keys())}"
 
 
 # ==================== 以下为原脚本中注释保留的试验片段（按需取用，ak/sk 经 credentials("volcengine") 获取） ====================
