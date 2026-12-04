@@ -16,6 +16,8 @@ import pytest
 
 from cloudinstancehandler.hwyun.IAM import IAM
 from cloudinstancehandler.hwyun.VPC import GEIP, GBWP
+from cloudinstancehandler.hwyun.RMS import RMS
+from cloudinstancehandler.hwyun.CES import CES
 from cloudinstancehandler.common.funcs import get_time_range
 
 pytestmark = pytest.mark.integration
@@ -32,6 +34,36 @@ def test_gbwp_fetch_instance_info(credentials):
     assert not hw_bwp.instance_info.empty, "GBWP instance_info 为空"
 
     print(f"\n[Info] 总耗时: {time.time() - start_time:.2f} 秒")
+
+
+def test_rms_resources_inventory(credentials):
+    """RMS 账号资源清单：资源概览 + 单类型明细（只拉 ecs.cloudservers，避免全量扫账号）"""
+    ak, sk = credentials("hwyun")
+
+    rms = RMS(ak, sk)
+    df_summary = rms.fetch_resources_summary()
+    print("\n===== RMS.fetch_resources_summary() =====")
+    print(df_summary.head(20).to_string())
+    assert not df_summary.empty, "RMS 资源概览为空"
+    assert 'provider_type' in df_summary.columns
+
+    records = rms.fetch_instance_info(provider_types=["ecs.cloudservers"])
+    print(f"[test] ecs.cloudservers 资源数: {len(records)}，instance_info 累积: {len(rms.instance_info)} 行")
+    assert len(rms.instance_info) == len(records)
+
+
+def test_ces_alarm_rules(credentials):
+    """CES 告警规则：cn-north-4 规则列表 + 规则×资源关联合并"""
+    ak, sk = credentials("hwyun")
+
+    ces = CES(ak, sk)
+    rules = ces.fetch_alarm_rules(region_id="cn-north-4")
+    print(f"\n[test] cn-north-4 告警规则数: {len(rules)}，instance_info 累积: {len(ces.instance_info)} 行")
+    assert len(ces.instance_info) == len(rules)
+    if rules:
+        df_merged = ces.fetch_alarms_associated_resources(sleep_time=0.2)
+        print("===== CES.fetch_alarms_associated_resources() =====")
+        print(df_merged.head(20).to_string())
 
 
 # ==================== 以下为原脚本中注释保留的试验片段（按需取用，ak/sk 经 credentials("hwyun") 获取） ====================

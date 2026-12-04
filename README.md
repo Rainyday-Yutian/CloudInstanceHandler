@@ -43,6 +43,8 @@ cloudinstancehandler/
 │   └── RAM.py                  # 访问控制
 ├── hwyun/                      # 华为云（基类 HwyunInstance）
 │   ├── ECS.py  ELB.py  IAM.py
+│   ├── RMS.py                  # 账号级资源清单（资源概览 / 按类型拉取明细）
+│   ├── CES.py                  # 告警规则（规则列表 / 规则关联资源 / 合并分析表）
 │   └── VPC.py                  # GEIP / GBWP（全球带宽包）/ PORT
 ├── tencentcloud/               # 腾讯云（基类 TencentCloudInstance）
 │   ├── VPC.py                  # BWP / EIP / ENI
