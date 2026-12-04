@@ -193,5 +193,8 @@ class CES(HwyunInstance):
         df_resources = pd.DataFrame(resource_records)
         df_resources.rename(columns={'name': 'type_name', 'value': 'resource_id'}, inplace=True)
         df_rules_renamed = df_rules.rename(columns={'name': 'alarm_name', 'type': 'alarm_app_type'})
-        self.instance_data = pd.merge(df_resources, df_rules_renamed, how='left', on='alarm_id')
+        merged = pd.merge(df_resources, df_rules_renamed, how='left', on='alarm_id')
+        # 统一规范列前置（对齐 aliyun/CMS.py 的列序约定；华为云规则无 ALL 绑定形态，无 scope 列）
+        unified_cols = ["alarm_id", "resource_id"]
+        self.instance_data = merged[unified_cols + [c for c in merged.columns if c not in unified_cols]]
         return self.instance_data
