@@ -133,7 +133,8 @@ class CMS(AliyunInstance):
                 print(f"[Error] DescribeMetricRuleList failed (page {page}): {e}")
                 break
             body = resp.body
-            if body.success is False or (body.code is not None and body.code != 200):
+            # Code 经 Tea from_map 反序列化后可能为字符串 '200'（模型注解为 int 但不转型），统一按字符串比较
+            if body.success is False or (body.code is not None and str(body.code) != "200"):
                 print(f"[Error] DescribeMetricRuleList failed (page {page}): "
                       f"code: {body.code}, message: {body.message}, requestId: {body.request_id}")
                 break
