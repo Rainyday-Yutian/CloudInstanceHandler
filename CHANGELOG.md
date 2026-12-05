@@ -1,4 +1,30 @@
 # 变更日志
+## [2.1.0] - 2026-12-05
+
+### Added
+
+- 四云资源清单与告警规则统一契约：方法名统一为 fetch_instance_info / fetch_resource_counts / fetch_alarm_rules / fetch_alarms_associated_resources，规则×资源展开表统一输出规范列 alarm_id + resource_id（阿里、腾讯另有 scope），规范列前置，跨云可按同名列直接关联
+- 华为云新增 RMS 资源清单模块（hwyun/RMS.py）：fetch_resources_summary（类型×地域计数概览，存 resources_summary）、fetch_instance_info（按类型批量拉明细，provider_types 与 exclude_provider_types 互斥过滤，概览为空自动先拉）、fetch_resources_by_type（marker 分页）
+- 华为云新增 CES 告警规则模块（hwyun/CES.py，CES v2）：fetch_alarm_rules（需逐地域调用累积，附 alarm_region_id 列）、fetch_alarm_rule_resources（单规则关联资源）、fetch_alarms_associated_resources（N+1 规则×资源左连接展开进 instance_data）
+- 阿里云新增资源中心模块（aliyun/Resource.py，Tea 系 SDK 全 async）：fetch_instance_info（SearchResources NextToken 分页，全量快照覆盖语义，支持 max_pages 抽样）、fetch_resource_counts（输出列 count/group_name，契约值 'Region' 内部映射 RegionId）、fetch_service_status / enable_service（资源中心需一次性开通，免费）、fetch_resource_types
+- 阿里云新增云监控告警规则模块（aliyun/CMS.py，Tea 系 alibabacloud_cms20190101，不使用老一代 SDK）：fetch_alarm_rules（DescribeMetricRuleList，账号级一次拉全，region_id 仅决定 endpoint）、fetch_alarms_associated_resources（本地解析规则 Resources/Dimensions JSON 串展开，空绑定即 scope='ALL' 对全部资源生效，已实测确认）
+- 腾讯云新增资源中心模块（tencentcloud/Resource.py，cloudrc v20240606）：fetch_instance_info（NextToken 分页，全量快照覆盖语义）、fetch_resource_counts（cloudrc 无服务端计数 API，为客户端聚合，明细为空自动先拉）
+- 腾讯云新增云监控告警策略模块（tencentcloud/Monitor.py，monitor v20180724）：fetch_alarm_rules（DescribeAlarmPolicies 账号级一次拉全）、fetch_alarms_associated_resources（四种绑定形态分流展开：直绑实例 INSTANCE / 绑定全部对象 ALL / 标签绑定 TAG / 实例分组 GROUP）
+- setup.py 新增阿里云 Tea 依赖 alibabacloud_resourcecenter20221201、alibabacloud_cms20190101（要求 alibabacloud-tea-openapi>=0.4.8，存量模块实测兼容）
+- tests/integration 四云各新增资源清单与告警规则冒烟用例（无凭证自动 skip）；阿里云两条链路已真实账号实测通过
+
+### Changed
+
+- [重要] 火山云 OBServer 告警规则方法名对齐统一契约：fetch_rules 更名 fetch_alarm_rules、expand_instance_info 更名 fetch_alarms_associated_resources，老方法名保留为带 DeprecationWarning 的废弃别名；展开表资源列由 ResourceID 改名为 resource_id，别名方法同样输出新列名，引用 ResourceID 列名的调用方需同步修改
+- [重要] 火山云 Resource.fetch_instance_info / fetch_resource_counts 切换为官方 SDK 实现（volcenginesdkresourcecenter，已装 SDK 即内置，无依赖变更）：返回字段由 API 原始 PascalCase（ResourceID/ResourceName 等）变为 SDK snake_case（resource_id/resource_name 等）；sort_by/sort_order 受 SDK 枚举校验（仅 CreateTime 与 Asc/Desc）；新增 region_id（默认 cn-north-1）与 max_pages 参数；基类由 BasicDataFrame 改为 VolcInstance（构造签名不变）
+- 火山云老手写签名实现保留为改名降级备份：fetch_instance_info_signed / fetch_resource_counts_signed（返回 PascalCase 字段，定位降级备份，不发废弃告警）
+
+### Notes
+
+- 资源中心前置条件：阿里云需一次性开通（免费，ReadOnly 策略不含开通权限）；阿里、腾讯的 SearchResources 只返回调用者有权限的资源，空结果不代表账号无资源，调用方需核对凭证权限范围
+- 新模块错误策略对齐 2.0.1+：参数级错误（HTTP 400 / MissingParameter / InvalidParameter）上抛调用方，权限/网络/限流类错误打印 [Error] 后容错返回已收集部分
+- 腾讯云"绑定全部对象"策略（IsBindAll）无法枚举实例，以 scope='ALL' 表达；调用方做"未配规则资源"判定时需将其视为同 Namespace + 地域的全量覆盖，否则产生误报
+
 ## [2.0.2] - 2026-11-29
 
 ### Fixed
